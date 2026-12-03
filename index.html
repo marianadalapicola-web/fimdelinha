@@ -376,7 +376,7 @@ const TESTE=(()=>{
     entrar(a,s){ const u=banco[a.toLowerCase()]; if (!u||u.senha!==s) throw new Error('Apelido ou senha errados.'); return copia(u); },
     retomar(t){ return copia(achar(t)); },
     salvarNoite(t,id,n,din,certos,vistos){ const u=achar(t); if (u.ultima===id) return copia(u);
-      u.caixa+=din; u.melhor[n]=Math.max(u.melhor[n],din); u.noites++; u.certos+=certos;
+      u.caixa+=din; for (let i=0;i<=n;i++) u.melhor[i]=u.melhor[i]||0; u.melhor[n]=Math.max(u.melhor[n],din); u.noites++; u.certos+=certos;
       if (certos>=Math.ceil(NOITES[n].fila.length*.6)&&n+1===u.liberada) u.liberada++;
       u.vistos=u.vistos.map((v,i)=>Math.max(v,vistos[i])); u.ultima=id; salva(); return copia(u); },
     comprar(t,i){ const u=achar(t); if (!u.itens.includes(i)){ if (u.caixa<ITENS[i][1]) throw new Error('Dinheiro insuficiente.'); u.caixa-=ITENS[i][1]; u.itens.push(i); salva(); } return copia(u); },
@@ -416,7 +416,7 @@ function iniciarConta(){
   $('form').onsubmit=e=>{
     e.preventDefault(); if (ocupado) return; som(); ocupado=true; $('enviar').disabled=true; $('erro').textContent='Abrindo a porta…';
     api(criando?'cadastrar':'entrar',$('apelido').value.trim(),$('senha').value)
-      .then(p=>{ aplicar(p); $('senha').value=''; $('login').hidden=true; document.activeElement.blur(); noiteEscolhida=Math.min(eu.liberada,3)-1; ir('titulo'); sino(); })
+      .then(p=>{ aplicar(p); $('senha').value=''; $('login').hidden=true; document.activeElement.blur(); noiteEscolhida=Math.min(eu.liberada,NOITES.length)-1; ir('titulo'); sino(); })
       .catch(e=>{ $('erro').textContent=mensagem(e); })
       .finally(()=>{ ocupado=false; $('enviar').disabled=false; });
   };
@@ -1424,7 +1424,7 @@ function fimDaNoite(){
 function salvarNoite(){
   const partida=g; partida.salvando=true; partida.erro='';
   api('salvarNoite',eu.token,partida.id,partida.n,partida.dinheiro,partida.certos,eu.vistos)
-    .then(p=>{ aplicar(p); noiteEscolhida=partida.passou?Math.min(2,partida.n+1):partida.n; })
+    .then(p=>{ aplicar(p); noiteEscolhida=partida.passou?Math.min(NOITES.length-1,partida.n+1):partida.n; })
     .catch(e=>{ partida.erro=mensagem(e); })
     .finally(()=>{ partida.salvando=false; });
 }
@@ -1767,7 +1767,7 @@ function fimAcoes(){
     botao('Salvar de novo',85,600,280,60,salvarNoite,FERRUGEM,CREME);
     botao('Sair sem salvar',140,676,170,46,()=>/expirou/.test(g.erro)?sair():ir('titulo'),PAPEL);
   } else if (t>.8){
-    botao(!g.passou?'Tentar de novo':ultima?'Olhar a janela…':'Próxima noite',85,600,280,60,()=>!g.passou?comecarNoite(g.n):ultima?olharJanela():comecarNoite(g.n+1),FERRUGEM,CREME);
+    botao(!g.passou?'Tentar de novo':ultima?'Olhar a janela…':'Próxima noite',85,600,280,60,()=>!g.passou?comecarNoite(g.n):ultima?olharJanela():g.n+1<NOITES.length?comecarNoite(g.n+1):ir('titulo'),FERRUGEM,CREME);
     botao('Caderno',85,676,134,50,()=>{ volta='fim'; ir('caderno'); },PAPEL);
     botao('Entrada',231,676,134,50,()=>ir('titulo'),PAPEL);
   }
@@ -2048,7 +2048,7 @@ servir=function(){ const tinha=g.prato.length; servirComFx(); if (tinha&&g.cli&&
 // ---- ATENDIMENTO ----
 function balaoGrande(c){
   if (c.fofoca) return fofocaNaFrente(c);
-  const reagindo=c.sai||c.bravo, pedido='Me vê: '+c.nome+', com '+juntar(c.pedido)+'.';
+  const reagindo=c.sai||c.bravo, pedido='Me vê: '+c.nome+', com '+juntar(c.pedido)+(c.extraPedido||'')+'.';
   const s=reagindo?c.fala:c.repetiu?'É assim, ó:':c.fala+' '+pedido;
   const linhas=quebrar(s,368,23), extra=c.repetiu&&!reagindo?58:0, h=34+linhas.length*27+extra, a=24, b=66;
   const k=Math.min(1,c.tFala*4), pop=k+Math.sin(k*Math.PI)*.1;
@@ -2534,5 +2534,223 @@ DEITADAS.fim=function(){
 };
 const pausaAntes=cartaoPausa;
 cartaoPausa=function(){ pausaAntes(); semear(9840,()=>{ for (const [a,b] of [[72,238],[378,238],[72,552],[378,552]]){ tufo(a,b,26,(a+b)%7); flor(a,b,10,b>400?'#fff3c4':'#ff8fa3'); } }); };
+
+// ===== 30 NOITES =====
+const TOTAL=30, CLIENTES_POR_NOITE=n=>n<3?4+n:Math.min(8,5+Math.floor((n-3)/6));
+const BILHETES=[
+ 'O porão não tem porta. Foi o que me disseram na porta do porão.','O Carteiro trouxe uma carta com o meu nome escrito de dentro para fora.','Conte os potes antes de dormir. Se sobrar um, não abra.',
+ 'Seu Anselmo viu a caixa-d’água piscar duas vezes. É o sinal.','A massa cresce mais rápido quando alguém canta lá embaixo.','Capítulo novo: achei o mapa. Está desenhado numa caixa de pizza.',
+ 'O disco voador só quer o lanche. O motorista é outra história.','Dona Cida jura que me viu na feira. Não fui eu. Eu acho.','A coruja disse que volto quando a chapa esfriar. Nunca deixe esfriar.',
+ 'Tem um túnel atrás da geladeira. Cheira a manjericão.','O gato do balcão não é gato. Seja gentil mesmo assim.','O túnel dá numa cozinha igual à nossa, só que ao contrário.',
+ 'Aqui embaixo os clientes pagam em botões. Tonico já sabia.','Encontrei a receita número um. Falta um ingrediente rasgado na página.','Os três do sobretudo conhecem o caminho. Pergunte aos três.',
+ 'A neblina entra pelo forno. Feche bem a portinha.','O relógio de gato anda para trás quando estou perto.','Metade do caminho. Como uma pizza meio a meio.',
+ 'O Carteiro mede o pescoço e diz que faltam poucas cartas.','A caixa de Tonico tem um recado meu no fundo.','Ouvi a campainha da loja daqui. Foi você que abriu?',
+ 'O ingrediente que falta não se compra. Se divide.','Acenda todas as luzinhas. Preciso saber onde é a superfície.','Estou subindo. A escada tem um degrau para cada noite sua.',
+ 'Se bater três vezes no assoalho, responda com o sino.','Deixe uma pizza no balcão. Oito fatias.','Estou na porta. Termine o turno primeiro: fregueses não esperam.'];
+for (let n=3;n<TOTAL;n++){
+  const tam=CLIENTES_POR_NOITE(n);
+  NOITES.push({fila:Array.from({length:tam},(_,i)=>(n*2+i*3+(i>>2))%5),paciencia:Math.max(34,52-Math.round(n*.65)),nota:BILHETES[n-3]});
+  CARDAPIO.push(n%2?CARDAPIO[1]:CARDAPIO[2]);
+  for (const t in PRATOS) PRATOS[t].push(PRATOS[t][1+(n%2)]);
+}
+NOITES[2].nota='Estou bem. Estou perto. Olhe a janela quando o relógio de gato parar.';
+agendar=function(n){
+  const l=[...EVENTOS].sort(()=>Math.random()-.5), onde=n===0?[2]:n===1?[1,3]:n===2?[1,4]:n<12?[1,4]:[1,3,5], a={};
+  onde.forEach((i,k)=>{ a[i]=l[k%3]; }); return a;
+};
+// escolha da noite: setas, porque são muitas
+menuTitulo=function(){
+  const max=Math.min(TOTAL,eu.liberada); noiteEscolhida=Math.max(0,Math.min(max-1,noiteEscolhida));
+  botao('‹',45,586,66,40,()=>{ noiteEscolhida=(noiteEscolhida+max-1)%max; nota(500,.07); },noiteEscolhida?PAPEL:'#8a7c86');
+  botao('Noite '+(noiteEscolhida+1)+' de '+TOTAL,119,586,212,40,()=>{ noiteEscolhida=max-1; nota(700,.07); },MOSTARDA);
+  botao('›',339,586,66,40,()=>{ noiteEscolhida=(noiteEscolhida+1)%max; nota(600,.07); },noiteEscolhida<max-1?PAPEL:'#8a7c86');
+  botao('Abrir a lanchonete',85,640,280,56,()=>{ som(); if (!salvo.filme) ir('filme'), pagina=0; else comecarNoite(noiteEscolhida); },FERRUGEM,CREME);
+};
+// barra de cima: as bolinhas apertam quando a fila é longa
+hud=function(L=W){
+  chapado(0,0,L,50,'#2a1d24');
+  linha([[0,50],[L/3,52],[L*2/3,49],[L,51]],'#b0714a',4);
+  texto('Noite '+(g.n+1),14,26,25,CREME,{f:'t',al:'left'});
+  caixa(130,11,108,30,'#3f6b5e',{r:12}); texto('R$ '+g.dinheiro,184,26,21,CREME);
+  const total=NOITES[g.n].fila.length, d=total>6?17:21;
+  for (let i=0;i<total;i++) oval(258+i*d,26,total>6?6:7,total>6?6:7,i<g.i?'#8a7a80':i===g.i?MOSTARDA:CREME,{lw:2});
+  caixa(L-48,9,36,34,MOSTARDA,{r:10}); chapado(L-38,17,5,18,TINTA); chapado(L-27,17,5,18,TINTA);
+  toque(L-56,0,56,52,()=>ir('pausa'));
+};
+// planilha com o script antigo não conhece as noites novas
+const salvarNoiteAntes=salvarNoite;
+const apiAntes=api;
+api=function(nome,...args){ return apiAntes(nome,...args).catch(e=>{ if (nome==='salvarNoite'&&args[2]>=3&&/bloqueada/.test(mensagem(e))) throw new Error('A planilha precisa do Code.gs novo.'); throw e; }); };
+
+// ===== PIZZARIA =====
+RACKS.pizza=['molho','mussarela','calabresa','presunto','cogumelo','pimentao','azeitona','manjericao'];
+const SO_PIZZA=RACKS.pizza, T_FORNO=5, tPassa=()=>tem('chapa')?17:12;
+const NP={molho:'Molho',mussarela:'Mussarela',calabresa:'Calabresa',presunto:'Presunto',cogumelo:'Cogumelo',pimentao:'Pimentão',azeitona:'Azeitona',manjericao:'Manjericão'};
+Object.assign(NOMES,NP); for (const t in NP) ALTURA[t]=0;
+const PIZZAS=[
+  ['Pizza de mussarela',['molho','mussarela']],['Marguerita',['molho','mussarela','manjericao']],['Pizza de calabresa',['molho','mussarela','calabresa']],
+  ['Presunto da casa',['molho','mussarela','presunto','azeitona']],['Pizza da mata',['molho','mussarela','cogumelo','manjericao']],['Vegetariana',['molho','mussarela','cogumelo','pimentao','azeitona']],
+  ['Disco voador',['molho','mussarela','calabresa','pimentao','azeitona']],['Pizza do sumiço',['molho','mussarela','presunto','cogumelo','azeitona','manjericao']]];
+function pedaco(t,s=1){
+  if (t==='calabresa'){ oval(0,0,13*s,8*s,'#b83a2a',{lw:2}); for (const [a,b] of [[-4,-2],[4,1],[0,3]]) oval(a*s,b*s,2*s,1.5*s,'#f0b8a0',{lw:0,jit:.2}); }
+  if (t==='presunto') caixa(-11*s,-7*s,22*s,13*s,'#f09aa0',{r:3,lw:2});
+  if (t==='cogumelo'){ forma([[-12*s,0],[-8*s,-8*s],[0,-10*s],[8*s,-8*s],[12*s,0]],'#e8d2b0',{curva:true,lw:2}); caixa(-3.5*s,-1,7*s,8*s,'#f6e8cc',{r:2,lw:1.8}); }
+  if (t==='pimentao') linha([[-11*s,3*s],[-6*s,-5*s],[5*s,-6*s],[11*s,2*s]],'#3f9a3a',5*s,{jit:.3});
+  if (t==='azeitona'){ oval(0,0,7*s,5.5*s,'#2f2a22',{lw:1.6}); oval(0,0,2.6*s,2*s,'#d8c890',{lw:0,jit:.2}); }
+  if (t==='manjericao') forma([[-11*s,0],[-3*s,-7*s],[9*s,-4*s],[12*s,0],[4*s,6*s],[-5*s,5*s]],'#2f8a3a',{curva:true,lw:2});
+}
+const comidaAntesPizza=comida;
+comida=function(tipo,cx,cy,s=1,ponto='ponto'){
+  if (!(tipo in NP)) return comidaAntesPizza(tipo,cx,cy,s,ponto);
+  x.save(); x.translate(cx,cy); x.scale(s,s); const sm=semente; semente=5200+tipo.length*17;
+  if (tipo==='molho'){ forma([[-40,2],[-28,-9],[-6,-7],[10,-13],[30,-7],[42,3],[22,11],[-4,8],[-26,12]],'#c8321e',{curva:true,lw:2.6}); linha([[-20,-1],[-4,2],[14,-4],[24,1]],'#f0785a',4,{jit:.5}); }
+  else if (tipo==='mussarela'){ for (const [a,b] of [[-26,2],[-2,-7],[22,1],[4,7]]) forma([[a-15,b],[a-4,b-8],[a+13,b-4],[a+10,b+6],[a-8,b+7]],'#fff0b8',{curva:true,lw:2.4}); }
+  else for (const [a,b] of [[-24,3],[0,-6],[24,2]]){ x.save(); x.translate(a,b); pedaco(tipo,1.15); x.restore(); }
+  semente=sm; x.restore();
+};
+// a pizza vista de lado; coberturas espalhadas sempre nos mesmos lugares
+function pizza(itens,cx,cy,r,info={}){
+  const k=.5, assada=info.assada, queimou=assada==='queimado', tem_=t=>itens.some(i=>i.t===t), sm=semente; semente=5400;
+  x.save(); x.translate(cx,cy);
+  oval(0,7,r,r*k,queimou?'#3a2a22':assada?'#a8622a':'#d8b478',{lw:3.5});
+  oval(0,0,r,r*k,queimou?'#4a342a':assada?'#e09a44':'#f6dcaa',{lw:3.5});
+  oval(0,0,r*.86,r*k*.84,queimou?'#35241e':assada?'#efbc6a':'#fbe8c0',{lw:1.5});
+  if (tem_('molho')) oval(0,0,r*.82,r*k*.8,queimou?'#4a1c14':assada?'#b82c18':'#d8452a',{lw:0,jit:2.5});
+  if (tem_('mussarela')) for (let i=0;i<15;i++){ const a=i*2.4, q=Math.sqrt((i+.5)/15)*r*.66; oval(Math.cos(a)*q,Math.sin(a)*q*k,r*(assada?.2:.14),r*(assada?.09:.065),queimou?'#6a4a20':assada?'#ffd45a':'#fff2c0',{lw:assada?0:1.4,jit:2}); }
+  let camada=0;
+  for (const i of itens){
+    if (i.t==='molho'||i.t==='mussarela'||!(i.t in NP)) continue;
+    for (let j=0;j<9;j++){ const a=j*2.4+camada*1.1, q=Math.sqrt((j+.7)/9.5)*r*.68; let px=Math.cos(a)*q; if (i.meia) px=-Math.abs(px)-r*.05;
+      x.save(); x.translate(px,Math.sin(a)*q*k); if (queimou) x.globalAlpha=.55; pedaco(i.t,r/140); x.restore(); }
+    camada++;
+  }
+  for (let i=0;i<(info.cortes||0);i++){ const a=1.5708+i*3.14159/info.cortes, p=[Math.cos(a)*r*.99,Math.sin(a)*r*k*.99]; linha([[-p[0],-p[1]],p],'#7a3a14',5,{jit:.4}); linha([[-p[0],-p[1]],p],'#fff0c8',2,{jit:.4}); }
+  x.restore(); semente=sm;
+}
+const ehPizza=itens=>itens.some(i=>SO_PIZZA.includes(i.t||i));
+const lancheAntesPizza=lanche;
+lanche=function(itens,cx,base,s=1,tampa=true){
+  if (!ehPizza(itens)) return lancheAntesPizza(itens,cx,base,s,tampa);
+  pizza(itens.map(i=>i.t?i:{t:i}),cx,base-18*s,78*s,{assada:itens.assada||(tampa?'ponto':null),cortes:itens.cortes||0});
+  itens.map(i=>i.t||i).filter(t=>LADOS.includes(t)).forEach((t,k)=>comida(t,cx+(k===1?-92:92+(k===2?28:0))*s,base-22*s,.7*s));
+  return base-60*s;
+};
+// ---- pedidos ----
+const chamarSemPizza=chamar;
+chamar=function(){
+  chamarSemPizza();
+  const c=g.cli; c.extraPedido='';
+  g.pizza={forno:null,cortes:0}; g.meia=false;
+  if (g.sortePizza===undefined) g.sortePizza=Math.random()*3|0;
+  const aula=g.n===0&&g.i===1;
+  if (c.id===4||(g.n===0&&g.i===0)||!(aula||(g.i+g.sortePizza)%3===1)) return;
+  const ate=g.n===0?3:Math.min(PIZZAS.length,4+g.n), p=aula?PIZZAS[0]:PIZZAS[Math.random()*ate|0];
+  c.tipo='pizza'; c.nome=p[0]; c.pedido=[...p[1]];
+  if (g.n>0&&c.pedido.length<6&&Math.random()<.35) c.pedido.push('refri');
+  c.fatias=g.n<2?4:g.n<5?(Math.random()<.5?4:6):[4,6,8][Math.random()*3|0];
+  c.meia=g.n>=3&&Math.random()<.5?c.pedido.filter(t=>SO_PIZZA.indexOf(t)>1).pop()||null:null;
+  c.extraPedido=(c.meia?', com '+NOMES[c.meia].toLowerCase()+' só em metade':'')+', cortada em '+c.fatias;
+  c.fala=c.id===3?'Uma pizza, por favor.':c.fala;
+  // gato e disco voador não combinam com o forno
+  if (g.agenda[g.i]&&g.agenda[g.i]!=='apagao') g.agenda[g.i]='apagao';
+};
+const modoPizza=()=>tipoAtual()==='pizza';
+const ingredienteSemPizza=ingrediente;
+ingrediente=function(t){
+  if (!modoPizza()||LADOS.includes(t)) return ingredienteSemPizza(t);
+  if (g.pizza.forno||g.prato.assada) return avisar('já foi pro forno!',225,440);
+  if (g.prato.some(p=>p.t===t)) return avisar('já está na pizza!',225,440);
+  if (t!=='molho'&&!g.prato.some(p=>p.t==='molho')) return avisar('primeiro o molho!',225,440);
+  const item={t,meia:g.meia&&t!=='molho'&&t!=='mussarela'}; g.prato.push(item); FX.aperto[t]=T; chiado(.12,.04); nota(360+g.prato.length*70,.09);
+  const i=rack().indexOf(t); FX.voos.push({t,p:'ponto',de:naTela([POTE(i)[0]+51,POTE(i)[1]+36]),para:naTela([TABUA[0],640]),u:0,item});
+};
+function assar(){
+  if (!g.prato.some(p=>p.t==='mussarela')) return avisar('falta molho e mussarela!',225,440);
+  g.pizza.forno={tempo:0,apitou:false}; nota(150,.4,'sine',.08); chiado(.8,.07);
+}
+function tirarDoForno(){
+  const f=g.pizza.forno; if (!f) return;
+  if (f.tempo<T_FORNO) return avisar('ainda crua!',225,450);
+  g.prato.assada=f.tempo<tPassa()?'ponto':'queimado'; g.pizza.forno=null; nota(620,.12);
+  if (g.prato.assada==='queimado') avisar('queimou… use o lixo',225,450,'#ff9a7a');
+}
+function cortar(){
+  if (!g.prato.assada) return;
+  if ((g.prato.cortes||0)>=4) return avisar('já são 8 fatias!',225,450);
+  g.prato.cortes=(g.prato.cortes||0)+1; nota(900,.05,'square',.04); chiado(.08,.08); solta('fagulha',...naTela([TABUA[0],640]),8,'#ffe3a0');
+}
+const atualizarSemPizza=atualizar;
+atualizar=function(dt){
+  const f=g.pizza&&g.pizza.forno;
+  if (f){ f.tempo+=dt; if (!f.apitou&&f.tempo>=T_FORNO){ f.apitou=true; sino(); } }
+  atualizarSemPizza(dt);
+  const c=g&&g.cli; // pizza demora mais: o cliente tem mais paciência
+  if (c&&c.tipo==='pizza'&&!c.sai&&c.entra>=1&&estado==='balcao') c.pac=Math.min(1,c.pac+dt/NOITES[g.n].paciencia*.4);
+};
+const servirSemPizza=servir;
+servir=function(){
+  const c=g.cli; if (!c||c.sai||c.entra<1) return;
+  if (c.tipo!=='pizza') return servirSemPizza();
+  if (!g.prato.length) return avisar('monte a pizza primeiro',225,440);
+  if (!g.prato.assada) return avisar(g.pizza.forno?'toque no forno para tirar':'falta assar!',225,440);
+  if (!g.prato.cortes) return avisar('toque na pizza para cortar',225,440);
+  const meiaOk=g.prato.every(i=>!!i.meia===(i.t===c.meia));
+  const erro=g.prato.assada!=='ponto'?'Isso é carvão em fatias.':g.prato.cortes*2!==c.fatias?'Eram '+c.fatias+' fatias!':!meiaOk?'A metade veio trocada.':null;
+  if (erro){ c.humor=2; c.fala=erro; c.pac-=.22; c.tFala=0; c.bravo=1.8; nota(160,.35,'sawtooth',.06); FX.tremor=1; FX.clarao=1; g.prato=[]; irPara('atende'); return; }
+  const antes=g.certos; servirSemPizza();
+  if (g.certos>antes) g.pizza={forno:null,cortes:0};
+};
+// ---- comanda e cozinha ----
+const comandaAntes=comanda;
+comanda=function(c){
+  comandaAntes(c); if (c.tipo!=='pizza') return;
+  const sm=semente; semente=9230;
+  caixa(262,80,80,22,MOSTARDA,{r:8,lw:2.5}); texto(c.fatias+' fatias',302,92,15,TINTA,{f:'t'});
+  if (c.meia){ caixa(18,80,86,22,'#8cc152',{r:8,lw:2.5}); texto('½ '+(NOMES[c.meia].length>8?NOMES[c.meia].slice(0,7)+'.':NOMES[c.meia]),61,92,14,TINTA,{f:'t'}); }
+  semente=sm;
+};
+function forno(){
+  const f=g.pizza.forno, sm=semente; semente=5600;
+  caixa(34,382,382,100,'#b0563a',{r:26,lw:4,sombra:[0,-12]});
+  for (let j=0;j<3;j++) for (let i=0;i<7;i++){ if (j===1&&i>0&&i<6) continue; caixa(42+i*53+(j%2)*10,389+j*30,46,24,null,{r:4,lw:1.6,traco:'#7a3420'}); }
+  caixa(100,396,250,76,'#241820',{r:30,lw:4});
+  if (f){
+    const p=f.tempo<T_FORNO?null:f.tempo<tPassa()?'ponto':'queimado';
+    brilho(225,458,150,p==='queimado'?'#ff3a1a88':'#ff8a2a88');
+    pizza(g.prato.filter(i=>i.t in NP),225,436,66,{assada:p});
+    for (let i=0;i<7;i++){ const a=122+i*34, h=10+Math.sin(T*11+i*2)*5; forma([[a-8,470],[a-3,470-h*.6],[a,470-h],[a+4,470-h*.5],[a+9,470]],i%2?'#ffcf3f':'#ff7a2a',{curva:true,lw:0}); }
+    x.lineWidth=8; x.strokeStyle='#17101a'; x.beginPath(); x.arc(384,432,17,0,6.3); x.stroke();
+    x.strokeStyle=!p?'#f2e6c9':p==='ponto'?'#8fdc5a':'#ff5a3a'; x.beginPath(); x.arc(384,432,17,-1.57,-1.57+6.283*Math.min(1,!p?f.tempo/T_FORNO:(f.tempo-T_FORNO)/(tPassa()-T_FORNO))); x.stroke();
+    if (p) texto(f.tempo<tPassa()-2?'tira!':'vai queimar!',225,492,23,f.tempo<tPassa()-2?'#b8f08a':'#ffb070',{f:'t',borda:TINTA,bw:7});
+    toque(34,382,382,100,tirarDoForno);
+  } else { brilho(225,468,110,'#ff7a2a44'); texto('forno a lenha',225,436,20,'#c9a08a',{f:'t'}); }
+  semente=sm;
+}
+function cozinhaPizza(){
+  const c=g.cli, fora=!g.pizza.forno;
+  x.drawImage(cena('estacao',W,800,fundoCozinha),0,0,W,800);
+  comanda(c); potes(); acompanhamentos(); forno();
+  const T0=TABUA[0], prontos=g.prato.filter(i=>!FX.voos.some(v=>v.item===i)), q=Math.sin(FX.quica*Math.PI*2)*FX.quica*.09;
+  if (fora){
+    sombraMacia(T0,668,130,30,.4);
+    x.save(); x.translate(T0,648); x.scale(1+q,1-q); pizza(prontos,0,0,124,{assada:g.prato.assada,cortes:g.prato.cortes}); x.restore();
+    prontos.filter(i=>LADOS.includes(i.t)).forEach((i,k)=>comida(i.t,34+k*40,574,.46));
+    if (g.prato.assada) toque(T0-128,582,256,132,cortar);
+  }
+  if (g.prato.assada) texto(g.prato.cortes?g.prato.cortes*2+' fatias':'toque na pizza para cortar',T0,724,20,CREME,{f:'t',borda:TINTA,bw:7});
+  // meio a meio
+  if (g.n>=3&&!g.prato.assada&&fora) botao(g.meia?'só metade ◐':'inteira ●',12,500,122,38,()=>{ g.meia=!g.meia; nota(g.meia?700:450,.08); },g.meia?'#8cc152':PAPEL);
+  botao('Lixo',12,738,100,52,()=>{ if (g.prato.length){ solta('fagulha',...naTela([T0,640]),14,'#c9c0d0'); g.prato=[]; g.pizza.forno=null; FX.voos=[]; nota(200,.15); } },'#8d8f99');
+  botao('Balcão',124,738,100,52,()=>irPara('atende'),CREME);
+  const falta=!g.prato.assada&&fora;
+  botao(falta?'AO FORNO!':'SERVIR!',236,738,202,52,falta?assar:servir,FERRUGEM,CREME);
+  if (g.n===0&&g.i===1&&c&&!c.sai&&!g.avisos.length){
+    const t=n=>g.prato.some(i=>i.t===n);
+    const dica=g.pizza.forno?'4. Ficou verde? Toque no forno':!t('molho')?'1. Toque no Molho':!t('mussarela')?'2. Agora a Mussarela':!g.prato.assada?'3. AO FORNO!':(g.prato.cortes||0)<2?'5. Toque 2x na pizza: 4 fatias':'6. SERVIR!';
+    texto(dica,225,516+Math.sin(T*5)*2,21,CREME,{f:'t',borda:TINTA,bw:8});
+  }
+}
+const cozinhaSemPizza=cozinhaEstacao;
+cozinhaEstacao=function(){ if (g.cli&&g.cli.tipo==='pizza') return cozinhaPizza(); cozinhaSemPizza(); };
 
 </script></body></html>
